@@ -23,6 +23,70 @@ import { escapeHtml, escapeJsString } from './user-maps/utils.js';
 import { lookupRecordAddress } from './record-address-lookup.js';
 
 const addressLookupState = new WeakMap();
+const lineVertexDistanceGroups = new Map();
+
+function supportsVertexDistanceLabels(layer) {
+    return layer instanceof L.Polyline
+        && !(layer instanceof L.Polygon)
+        && layer.feature?.properties?.isTrack !== true;
+}
+
+function getLineLatLngs(layer) {
+    const latlngs = layer?.getLatLngs?.() || [];
+    return latlngs.length && Array.isArray(latlngs[0]) ? latlngs.flat(Infinity) : latlngs;
+}
+
+function renderLineVertexDistanceLabels(layer) {
+    const id = layer?.feature?.properties?.id;
+    const group = lineVertexDistanceGroups.get(id);
+    if (!group) return;
+    group.clearLayers();
+
+    const latlngs = getLineLatLngs(layer);
+    let cumulativeDistance = 0;
+    for (let index = 1; index < latlngs.length; index += 1) {
+        cumulativeDistance += map.distance(latlngs[index - 1], latlngs[index]);
+        L.tooltip({
+            permanent: true,
+            direction: 'top',
+            offset: [0, -6],
+            className: 'draw-segment-distance record-vertex-distance',
+            opacity: 1
+        })
+            .setLatLng(latlngs[index])
+            .setContent(`${Math.round(cumulativeDistance).toLocaleString('ko-KR')}m`)
+            .addTo(group);
+    }
+
+    if (layer.feature?.properties?.isHidden === true) map.removeLayer(group);
+    else if (!map.hasLayer(group)) group.addTo(map);
+}
+
+function syncLineVertexDistanceButton(layer) {
+    const button = document.querySelector('#bottom-sheet-body .sheet-vertex-distance-toggle');
+    if (!button) return;
+    const active = lineVertexDistanceGroups.has(layer.feature.properties.id);
+    button.classList.toggle('active', active);
+    button.setAttribute('aria-pressed', String(active));
+}
+
+function bindLineVertexDistanceButton(layer) {
+    const button = document.querySelector('#bottom-sheet-body .sheet-vertex-distance-toggle');
+    if (!button) return;
+    button.addEventListener('click', () => {
+        const id = layer.feature.properties.id;
+        const currentGroup = lineVertexDistanceGroups.get(id);
+        if (currentGroup) {
+            map.removeLayer(currentGroup);
+            lineVertexDistanceGroups.delete(id);
+        } else {
+            lineVertexDistanceGroups.set(id, L.layerGroup());
+            renderLineVertexDistanceLabels(layer);
+        }
+        syncLineVertexDistanceButton(layer);
+    });
+    syncLineVertexDistanceButton(layer);
+}
 
 function getAddressLookupStatus(layer) {
     const state = addressLookupState.get(layer);
@@ -113,6 +177,8 @@ export function applyLayerVisibilityState(layer, isHidden = layer?.feature?.prop
     layer.feature.properties.isHidden = isHidden;
 
     if (isHidden) {
+        const distanceGroup = lineVertexDistanceGroups.get(layer.feature.properties.id);
+        if (distanceGroup) map.removeLayer(distanceGroup);
         if (layer instanceof L.Marker) {
             layer.setOpacity(0);
         } else {
@@ -133,6 +199,7 @@ export function applyLayerVisibilityState(layer, isHidden = layer?.feature?.prop
         layer.setStyle({ opacity: 1, fillOpacity, stroke });
     }
     setLayerInteractivity(layer, true);
+    if (lineVertexDistanceGroups.has(layer.feature.properties.id)) renderLineVertexDistanceLabels(layer);
     syncSolidDotOverlays();
     syncFillPatternOverlays();
 }
@@ -200,7 +267,10 @@ export function updateLayerInfo(layer) {
         if (layer instanceof L.Marker) {
             popupContent += `<div class="sheet-info-row"><span class="badge-coord">좌표</span><div>${infoText}</div></div>`;
         } else {
-            popupContent += `<div class="sheet-metric"><span class="${infoBadgeClass}">${infoLabel}</span><div class="sheet-metric-values"><div class="sheet-metric-value">${metricValue}<span class="sheet-unit">${metricUnit}</span></div>${metricSecondary ? `<small class="sheet-metric-secondary">(${metricSecondary})</small>` : ''}</div></div>`;
+            const distanceToggle = supportsVertexDistanceLabels(layer)
+                ? `<button type="button" class="sheet-vertex-distance-toggle${lineVertexDistanceGroups.has(layer.feature.properties.id) ? ' active' : ''}" aria-pressed="${lineVertexDistanceGroups.has(layer.feature.properties.id)}">각 점까지 거리 표시</button>`
+                : '';
+            popupContent += `<div class="sheet-metric"><span class="${infoBadgeClass}">${infoLabel}</span><div class="sheet-metric-values"><div class="sheet-metric-value">${metricValue}<span class="sheet-unit">${metricUnit}</span></div>${metricSecondary ? `<small class="sheet-metric-secondary">(${metricSecondary})</small>` : ''}${distanceToggle}</div></div>`;
         }
     }
 
@@ -228,6 +298,7 @@ export function updateLayerInfo(layer) {
         if (moreBtn) moreBtn.style.display = 'flex';
         syncBottomSheetHoleMenuForLayer(layer);
         openBottomSheet(memo || '측량 기록', popupContent);
+        if (supportsVertexDistanceLabels(layer)) bindLineVertexDistanceButton(layer);
         document.getElementById('bottom-sheet')?.classList.add('full-open');
         if (options.lookupAddress !== false && !layer.feature.properties.address) ensureLayerAddress(layer);
 
@@ -264,7 +335,17 @@ export function updateLayerInfo(layer) {
         if (currentBottomSheetLayerId === id) closeBottomSheet();
         return this;
     };
+
+    if (lineVertexDistanceGroups.has(id)) renderLineVertexDistanceLabels(layer);
 }
+
+drawnItems.on('layerremove', event => {
+    const id = event.layer?.feature?.properties?.id;
+    const group = lineVertexDistanceGroups.get(id);
+    if (!group) return;
+    map.removeLayer(group);
+    lineVertexDistanceGroups.delete(id);
+});
 
 export function refreshRecordLayerDisplayMode() {
     const activeLayerId = currentBottomSheetLayerId;

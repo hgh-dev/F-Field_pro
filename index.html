@@ -900,7 +900,7 @@
                             </button>
                         </div>
                         <div id="section-user-map" class="accordion-content" style="display: block;">
-                            <div id="user-map-list" style="margin-top: 6px;"></div>
+                            <div id="user-map-list"></div>
                             <button type="button" class="mono-btn" onclick="addUserMapFromUrl()"
                                 style="width:100%; min-height:40px; margin-top:10px; padding: 9px 12px; font-size: 12px; font-weight: 700; background: #007bff; color: white; border: none; border-radius: 6px; justify-content:center;">
                                 <svg viewBox="0 0 24 24"
@@ -994,7 +994,7 @@
                         </button>
                     </div>
                     <details class="sidebar-info">
-                        <summary><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7v1"/></svg>안내</summary>
+                        <summary><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7v1"/></svg>주의</summary>
                         <div class="sidebar-info-popover sidebar-warning"><ul>
                             <li>많은 기록이나 용량이 큰 파일을 가저오면 앱이 느려지거나 오류가 발생할 수 있습니다.</li>
                             <li>브라우저 사이트 데이터 삭제, 앱 삭제 또는 앱 데이터 삭제 시 기록이 없어질 수 있으니, 중요한 기록은 미리 저장하거나 데이터 백업 버튼을 눌러 보관하시기 바랍니다.</li>
@@ -1129,7 +1129,7 @@
                         </div>
                     </div>
                     <details class="sidebar-info">
-                        <summary><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7v1"/></svg>안내</summary>
+                        <summary><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7v1"/></svg>주의</summary>
                         <div class="sidebar-info-popover sidebar-warning"><ul>
                             <li>많은 기록이나 용량이 큰 파일을 가저오면 앱이 느려지거나 오류가 발생할 수 있습니다.</li>
                             <li>브라우저 사이트 데이터 삭제, 앱 삭제 또는 앱 데이터 삭제 시 기록이 없어질 수 있으니, 중요한 기록은 미리 저장하거나 데이터 백업 버튼을 눌러 보관하시기 바랍니다.</li>
@@ -1237,6 +1237,7 @@
                 스타일 설정
             </div>
 
+            <div class="style-modal-scroll-body">
             <div id="style-bulk-help" hidden style="font-size:13px;color:#2563eb;margin-bottom:14px;">직접 변경한 항목만 적용합니다. 나머지는 각 기록의 기존값을 유지합니다.</div>
 
             <div id="style-polygon-tabs" class="style-modal-tabs">
@@ -1595,12 +1596,19 @@
                                 d="M12 6.9 L13.45 10.05 L17 10.5 L14.35 12.9 L15.05 16.45 L12 14.6 L8.95 16.45 L9.65 12.9 L7 10.5 L10.55 10.05 Z" />
                         </svg>
                     </button>
-                    <button class="emoji-btn marker-emoji-btn" data-emoji="📍"
-                        onclick="selectMarkerStyle('📍')">📍</button>
+                    <button class="emoji-btn" data-marker-style="pin" title="압정" aria-label="압정"
+                        onclick="selectMarkerStyle('pin')"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4 H15 V6 L14 7 V11 L17 14 V15 H13 V21 L12 22 L11 21 V15 H7 V14 L10 11 V7 L9 6 Z" transform="rotate(45 12 12)"/></svg></button>
+                    <button class="emoji-btn" data-marker-style="flag" title="깃발" aria-label="깃발"
+                        onclick="selectMarkerStyle('flag')"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3 H8 V4 L19 5 L16 9 L19 13 L8 12 V21 L7 23 L6 21 Z"/></svg></button>
+                    <button type="button" id="style-marker-emoji-more-btn" class="palette-expand-btn marker-emoji-more-btn"
+                        onclick="toggleMarkerEmojiOptions()" aria-label="마커 모양 더보기">+</button>
+                    <div class="marker-extra-grid">
                     <button class="emoji-btn marker-emoji-btn" data-emoji="📌"
                         onclick="selectMarkerStyle('📌')">📌</button>
                     <button class="emoji-btn marker-emoji-btn" data-emoji="🚩"
                         onclick="selectMarkerStyle('🚩')">🚩</button>
+                    <button class="emoji-btn marker-emoji-btn" data-emoji="📍"
+                        onclick="selectMarkerStyle('📍')">📍</button>
                     <button class="emoji-btn marker-emoji-btn" data-emoji="⭐"
                         onclick="selectMarkerStyle('⭐')">⭐</button>
                     <button class="emoji-btn marker-emoji-btn" data-emoji="✅"
@@ -1669,12 +1677,8 @@
                         onclick="selectMarkerStyle('🚑')">🚑</button>
                     <button class="emoji-btn marker-emoji-btn" data-emoji="☕️"
                         onclick="selectMarkerStyle('☕️')">☕️</button>
+                    </div>
                 </div>
-                <button type="button" id="style-marker-emoji-more-btn" class="style-btn marker-emoji-more-btn"
-                    onclick="toggleMarkerEmojiOptions()">
-                    <span class="expand-label">더보기</span>
-                    <span class="collapse-label">접기</span>
-                </button>
             </div>
 
             <!-- 점 전용: 마커 크기 -->
@@ -1737,6 +1741,7 @@
             </div>
 
 
+            </div>
             <div class="style-modal-actions">
                 <button class="style-modal-cancel-btn" onclick="closeStyleModal()">취소</button>
                 <button class="style-modal-apply-btn" onclick="applyStyleSettings()">적용</button>
@@ -1782,6 +1787,10 @@
                     </div>
                     <span class="settings-chevron"></span>
                 </div>
+                <button id="personal-api-key-row" type="button" class="settings-row settings-link-row">
+                    <span><span class="settings-label">API 인증키 설정</span><span class="settings-help">앱에서 사용할 브이월드 인증키를 선택합니다.</span></span>
+                    <span class="settings-row-action"><span id="personal-api-key-summary" class="settings-value">개발자 인증키</span><span class="settings-chevron" aria-hidden="true"></span></span>
+                </button>
                 <div id="settings-admin-menu-row" class="settings-row settings-link-row settings-admin-menu-row">
                     <div>
                         <div class="settings-label">관리자 메뉴</div>
@@ -1835,16 +1844,6 @@
                     </div>
                     <div class="settings-row-action">
                         <span id="settings-record-range-value" class="settings-value">10레벨 (기본값)</span>
-                        <span class="settings-chevron"></span>
-                    </div>
-                </div>
-                <div class="settings-row settings-link-row" onclick="openSettingsChoiceModal('label-range')">
-                    <div>
-                        <div class="settings-label">라벨 표시 범위</div>
-                        <div class="settings-help">선택한 지도 확대 레벨 이상에서 라벨을 표시합니다.</div>
-                    </div>
-                    <div class="settings-row-action">
-                        <span id="settings-label-range-value" class="settings-value">기록과 동일 (기본값)</span>
                         <span class="settings-chevron"></span>
                     </div>
                 </div>

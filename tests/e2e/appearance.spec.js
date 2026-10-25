@@ -2,6 +2,18 @@ import { test, expect } from '@playwright/test';
 
 test.use({ viewport: { width: 390, height: 844 } });
 
+test('좌표 표시 방식 선택지에 실제 표기 예시가 함께 표시된다', async ({ page }) => {
+    await page.goto('/');
+    await page.evaluate(() => window.openSettingsChoiceModal('coord'));
+
+    const options = page.locator('#settings-choice-list .settings-choice-option');
+    await expect(options).toHaveCount(3);
+    await expect(options.nth(0).locator('.settings-choice-option-example')).toContainText('N 37°');
+    await expect(options.nth(1).locator('.settings-choice-option-example')).toContainText('N 37.5665°');
+    await expect(options.nth(2).locator('.settings-choice-option-example')).toContainText('X:');
+    await expect(options.nth(2).locator('.settings-choice-option-example')).toContainText('Y:');
+});
+
 async function openSettings(page) {
     await page.getByRole('button', { name: '메뉴 열기', exact: true }).click();
     await page.locator('#btn-settings').click();
@@ -130,7 +142,7 @@ test('다크 모드의 사용자 지도명·기록 도구·스케일 선택 메�
     await page.locator('#user-map-list .btn-more').click();
     const menu = page.locator('#user-map-action-panel');
     for (const item of await menu.locator('.more-menu-item').all()) {
-        expect((await item.boundingBox()).height).toBe(44);
+        expect((await item.boundingBox()).height).toBe(36);
     }
     expect((await menu.boundingBox()).height).toBeLessThan(520);
     await expectDarkChrome(page, '#user-map-action-panel');
@@ -145,13 +157,34 @@ test('다크 모드의 사용자 지도명·기록 도구·스케일 선택 메�
     await expect(category).toBeVisible();
     await expectDarkChrome(page, '#user-map-category-modal-overlay > div');
     await expect(category.locator('.user-map-category-field-btn[data-field="name"]')).toBeVisible();
+    const boundsFit = await category.locator('.user-map-category-field-btn').evaluateAll(buttons => buttons.every(button => button.scrollWidth <= button.clientWidth));
+    expect(boundsFit).toBe(true);
     await page.screenshot({animations:'disabled', path:'test-results/appearance-category-dark.png'});
     await category.locator('.user-map-category-field-btn[data-field="name"]').click();
     await page.locator('#app-dialog-overlay .primary').click();
     await expect(category).toBeHidden();
     await expect(page.locator('#user-map-list .user-map-category-rows .survey-name')).toHaveText('test_value');
     await page.screenshot({animations:'disabled', path:'test-results/appearance-user-map-dark.png'});
+    await page.locator('#user-map-list > .user-map-item .btn-more').first().click();
+    await page.locator('#user-map-action-label').click();
+    await page.locator('.user-map-label-field').click();
+    await expect(category).toContainText('라벨 속성 선택');
+    await category.locator('.user-map-category-field-btn[data-field="name"]').click();
+    await expect(page.locator('.record-label-preview')).toHaveText('test_value');
+    await page.locator('.record-label-form button[type=submit]').click();
+    await expect(page.locator('#record-label-modal')).toHaveCount(0);
+    await page.locator('#user-map-list .record-label-indicator').click();
+    await expect(page.locator('.user-map-label-field')).toHaveText('name');
+    await expect(page.locator('.record-label-form select[name=fontSize]')).toHaveValue('13');
+    await page.locator('.record-label-form .label-cancel').click();
+    await page.locator('#user-map-list > .user-map-item .btn-more').first().click();
+    await page.locator('#user-map-action-fit').click();
     await page.getByRole('button', {name:'메뉴 닫기',exact:true}).click();
+    await expect(page.locator('.record-map-label')).toContainText('test_value');
+    await page.locator('.record-map-label').click();
+    await expect(page.locator('.user-map-label-field')).toHaveText('name');
+    await page.locator('.record-label-form .label-disable').click();
+    await expect(page.locator('.record-map-label')).toHaveCount(0);
     await page.locator('#record-fab-main').click();
     await expectDarkChrome(page, '.record-fab-group');
     await page.getByRole('button', {name:'지도 스케일 선택',exact:true}).click();
@@ -187,6 +220,11 @@ test('그룹 들여쓰기와 면·선 설정의 펼친 옵션까지 다크 모�
     await modal.getByRole('button',{name:'색상표 더보기',exact:true}).click();
     await modal.getByRole('button',{name:'면 설정',exact:true}).click();
     await modal.getByLabel('면 채우기',{exact:true}).click();
+    const footerBefore = await modal.locator('.style-modal-actions').boundingBox();
+    await modal.locator('.style-modal-scroll-body').evaluate(element => { element.scrollTop = element.scrollHeight; });
+    const footerAfter = await modal.locator('.style-modal-actions').boundingBox();
+    expect(Math.abs(footerAfter.y - footerBefore.y)).toBeLessThan(1);
+    expect(footerAfter.y + footerAfter.height).toBeLessThanOrEqual(await page.evaluate(() => window.innerHeight));
     await expectDarkChrome(page, '#style-modal');
     await modal.getByRole('button',{name:'단색',exact:true}).click();
     await modal.getByRole('button',{name:'선 설정',exact:true}).click();
@@ -195,7 +233,7 @@ test('그룹 들여쓰기와 면·선 설정의 펼친 옵션까지 다크 모�
     await modal.getByRole('button',{name:'색상표 더보기',exact:true}).click();
     await modal.getByLabel('선 모양',{exact:true}).click();
     await expectDarkChrome(page, '#style-modal');
-    await modal.getByRole('button',{name:'색상표 더보기',exact:true}).click();
+    await expect(modal.locator('.style-choice-popup')).toBeVisible();
     await page.screenshot({animations:'disabled', path:'test-results/appearance-options-dark.png'});
     await modal.getByRole('button',{name:'파선',exact:true}).click();
     await page.locator('.style-modal-apply-btn').click();

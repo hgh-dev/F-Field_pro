@@ -511,7 +511,7 @@
             grid-template-columns: 48px 1fr 48px;
             align-items: center;
             height: calc(52px + env(safe-area-inset-top));
-            padding-top: 0;
+            padding-top: env(safe-area-inset-top);
             background: #fff;
             border-bottom: 1px solid #eeeeee;
             box-sizing: border-box;
@@ -1368,6 +1368,27 @@
             flex: 0 0 auto;
         }
 
+        .settings-choice-option-copy {
+            min-width: 0;
+            display: flex;
+            flex-direction: column;
+            gap: 3px;
+            padding: 10px 0;
+        }
+
+        .settings-choice-option-label {
+            color: inherit;
+            line-height: 1.35;
+        }
+
+        .settings-choice-option-example {
+            color: var(--ui-secondary, #7b8794);
+            font-size: 11px;
+            font-weight: 500;
+            line-height: 1.45;
+            overflow-wrap: anywhere;
+        }
+
         .nav-app-list {
             display: flex;
             justify-content: space-around;
@@ -1520,9 +1541,7 @@
                 -1px 0px 0 white,
                 1px 0px 0 white,
                 0px -1px 0 white,
-                0px 1px 0 white,
-                0 0 2px white,
-                0 0 4px white;
+                0px 1px 0 white;
             line-height: 1.4;
             position: relative;
             display: block;
@@ -1543,9 +1562,9 @@
             border-left: 2.5px solid black;
             border-right: 2.5px solid black;
             border-top: none;
-            /* 흰색 외곽선 효과 (블러 추가로 계단현상 완화) */
+            /* 번짐 없는 흰색 외곽선 */
             filter:
-                drop-shadow(-1px 0 1px white) drop-shadow(1px 0 1px white) drop-shadow(0 -1px 1px white) drop-shadow(0 1px 1px white);
+                drop-shadow(-1px 0 0 white) drop-shadow(1px 0 0 white) drop-shadow(0 -1px 0 white) drop-shadow(0 1px 0 white);
         }
 
         .leaflet-draw-toolbar {

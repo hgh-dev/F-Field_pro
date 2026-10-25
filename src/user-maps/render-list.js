@@ -119,6 +119,7 @@ function createUserMapItemHtml(item, helpers) {
                         <div style="font-size:11px; color:#888; margin-top:1px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">${helpers.getUserMapListMetaText(item)}</div>
                     </div>
                     <div class="survey-actions">
+                        ${item.label?.enabled ? `<button type="button" class="record-label-indicator" title="라벨 수정" aria-label="라벨 수정" onclick="event.stopPropagation(); editUserMapLabelSettings('${escapedIdArg}')">${SVG_ICONS.label}</button>` : ''}
                         <button type="button" class="btn-more" title="더보기" onclick="selectUserMap('${item.id}', event)">${SVG_ICONS.more}</button>
                     </div>
                 </div>

@@ -33,7 +33,7 @@ test('선과 면 기록의 길이·면적을 배지 라벨로 표시한다', asy
     await page.locator('#geoJsonInput').setInputFiles({
         name: 'measure-labels.geojson', mimeType: 'application/geo+json',
         buffer: Buffer.from(JSON.stringify({ type: 'FeatureCollection', features: [
-            { type: 'Feature', geometry: { type: 'LineString', coordinates: [[127, 37], [127.001, 37.001]] }, properties: { id: 4101, name: '길이 라벨 기록', address: '선 주소' } },
+            { type: 'Feature', geometry: { type: 'LineString', coordinates: [[127, 37], [127.001, 37.001], [127.002, 37.001]] }, properties: { id: 4101, name: '길이 라벨 기록', address: '선 주소' } },
             { type: 'Feature', geometry: { type: 'Polygon', coordinates: [[[127, 37], [127.001, 37], [127.001, 37.001], [127, 37]]] }, properties: { id: 4102, name: '면적 라벨 기록', address: '면 주소' } }
         ] }))
     });
@@ -43,6 +43,13 @@ test('선과 면 기록의 길이·면적을 배지 라벨로 표시한다', asy
     await page.locator('#tab-btn-record').click();
     await page.locator('#survey-list-area').getByText('길이 라벨 기록', { exact: true }).click();
     await expect(page.locator('#bottom-sheet .badge-length')).toHaveText('길이');
+    const distanceToggle = page.locator('#bottom-sheet .sheet-vertex-distance-toggle');
+    await expect(distanceToggle).toHaveText('각 점까지 거리 표시');
+    await distanceToggle.click();
+    await expect(distanceToggle).toHaveAttribute('aria-pressed', 'true');
+    await expect(page.locator('.record-vertex-distance')).toHaveCount(2);
+    await distanceToggle.click();
+    await expect(page.locator('.record-vertex-distance')).toHaveCount(0);
     await page.locator('#bottom-sheet-close').click();
     await page.locator('#map-active-project-badge').click();
     await page.locator('#tab-btn-record').click();

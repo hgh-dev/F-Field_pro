@@ -6,8 +6,8 @@
    [참고]
    - 기능 로직은 넣지 않고, 설정값과 상수만 둡니다.
    ========================================================================== */
-export const APP_VERSION = "1.3.5"; // 현재 앱 버전
-export const APP_VERSION_CODE = 10305; // Android versionCode
+export const APP_VERSION = "1.4.0"; // 현재 앱 버전
+export const APP_VERSION_CODE = 10400; // Android versionCode
 export const SHARE_BASE_URL = "https://f-field.app/";
 export const APP_PLAY_STORE_URL = "https://play.google.com/store/apps/details?id=app.ffield.mobile";
 
@@ -36,15 +36,38 @@ function getCachedVworldApiKey() {
    }
 }
 
-export let VWORLD_API_KEY = getCachedVworldApiKey() || DEFAULT_VWORLD_API_KEY;
+const PERSONAL_KEY_STORAGE = 'f-field-personal-vworld-key';
+function readPersonalKeySettings() {
+   try {
+      const saved = JSON.parse(localStorage.getItem(PERSONAL_KEY_STORAGE) || '{}');
+      return { mode: saved.mode === 'personal' ? 'personal' : 'developer', key: typeof saved.key === 'string' ? saved.key.trim() : '' };
+   } catch { return { mode: 'developer', key: '' }; }
+}
+let personalKeySettings = readPersonalKeySettings();
+let developerApiKey = getCachedVworldApiKey() || DEFAULT_VWORLD_API_KEY;
+export let VWORLD_API_KEY = personalKeySettings.mode === 'personal' && personalKeySettings.key ? personalKeySettings.key : developerApiKey;
+export function getPersonalApiKeySettings() { return { ...personalKeySettings }; }
+function refreshEffectiveApiKey() {
+   const nextKey = personalKeySettings.mode === 'personal' && personalKeySettings.key ? personalKeySettings.key : developerApiKey;
+   if (nextKey === VWORLD_API_KEY) return;
+   VWORLD_API_KEY = nextKey;
+   if (typeof window !== 'undefined') window.dispatchEvent(new CustomEvent('f-field:vworld-api-key-change', { detail: { key: nextKey } }));
+}
+export function savePersonalApiKeySettings(mode, key) {
+   const next = { mode: mode === 'personal' ? 'personal' : 'developer', key: String(key || '').trim() };
+   if (next.mode === 'personal' && !next.key) throw new Error('인증키를 입력하세요.');
+   localStorage.setItem(PERSONAL_KEY_STORAGE, JSON.stringify(next));
+   personalKeySettings = next;
+   refreshEffectiveApiKey();
+}
 
 export function setVworldApiKey(key, options = {}) {
    const nextKey = typeof key === 'string' ? key.trim() : '';
    if (!nextKey) return VWORLD_API_KEY;
 
-   VWORLD_API_KEY = nextKey;
+   developerApiKey = nextKey;
    try {
-      if (typeof localStorage === 'undefined') return VWORLD_API_KEY;
+      if (typeof localStorage === 'undefined') throw new Error('Storage unavailable');
       localStorage.setItem(VWORLD_API_KEY_CACHE_KEY, JSON.stringify({
          key: nextKey,
          expiresAt: options.expiresAt || null,
@@ -55,9 +78,7 @@ export function setVworldApiKey(key, options = {}) {
       // localStorage를 사용할 수 없는 환경에서는 현재 세션 값만 갱신합니다.
    }
 
-   if (typeof window !== 'undefined') {
-      window.dispatchEvent(new CustomEvent('f-field:vworld-api-key-change', { detail: { key: nextKey } }));
-   }
+   refreshEffectiveApiKey();
    return VWORLD_API_KEY;
 }
 

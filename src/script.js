@@ -9,6 +9,7 @@ import { currentBottomSheetLayerId as labelCurrentId } from './ui-bottomsheet.js
    - 새 기능을 시작 시점에 연결하거나 초기화 순서 문제가 생기면 확인합니다.
    ========================================================================== */
 import './vendor-globals.js';
+import './app/personal-api-key.js';
 import { Capacitor } from '@capacitor/core';
 import { installGlobalAppDialogs } from './app-dialog.js';
 import { initAndroidBackButtonExit } from './app/android-back.js';

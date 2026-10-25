@@ -318,6 +318,19 @@ function createProjectCard(p, index, defaultProject) {
         textEl.appendChild(dateEl);
     }
 
+    const modifiedEl = document.createElement('div');
+    modifiedEl.className = 'project-modified-date';
+    modifiedEl.style.cssText = 'font-size:11px; color:#9ca3af; margin-top:2px;';
+    const modifiedAt = p.updatedAt ? new Date(p.updatedAt) : null;
+    if (modifiedAt && Number.isFinite(modifiedAt.getTime())) {
+        const date = [modifiedAt.getFullYear(), String(modifiedAt.getMonth() + 1).padStart(2, '0'), String(modifiedAt.getDate()).padStart(2, '0')].join('.');
+        const time = [modifiedAt.getHours(), modifiedAt.getMinutes(), modifiedAt.getSeconds()].map(value => String(value).padStart(2, '0')).join(':');
+        modifiedEl.textContent = `${date} ${time} 마지막 수정`;
+    } else {
+        modifiedEl.textContent = '마지막 수정일 정보 없음';
+    }
+    textEl.appendChild(modifiedEl);
+
     const dropdownContainer = document.createElement('div');
     dropdownContainer.className = 'dropdown-container';
     dropdownContainer.style.cssText = 'flex-shrink:0;';
@@ -389,6 +402,9 @@ export function renderProjectList() {
         if (AppState.projectSortBy === 'name') {
             valA = (a.name || "").toLowerCase();
             valB = (b.name || "").toLowerCase();
+        } else if (AppState.projectSortBy === 'updatedAt') {
+            valA = new Date(a.updatedAt || a.createdAt || 0).getTime() || 0;
+            valB = new Date(b.updatedAt || b.createdAt || 0).getTime() || 0;
         } else {
             valA = new Date(a.createdAt || 0).getTime();
             valB = new Date(b.createdAt || 0).getTime();

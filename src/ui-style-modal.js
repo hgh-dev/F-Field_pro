@@ -50,6 +50,72 @@ let tempLineColorMode = 'same';
 let solidDotOverlayLayer = null;
 let solidDotOverlayRenderer = null;
 
+function setupStyleChoicePopups() {
+    document.querySelectorAll('#style-modal .style-choice-dropdown').forEach(dropdown => {
+        if (dropdown.dataset.popupReady) return;
+        dropdown.dataset.popupReady = 'true';
+        const trigger = dropdown.querySelector('summary');
+        trigger.onclick = event => {
+            event.preventDefault();
+            const options = dropdown.querySelector('.style-choice-options');
+            const popup = document.createElement('dialog');
+            popup.className = 'style-choice-popup';
+            const title = trigger.getAttribute('aria-label') || '윤곽선 위치';
+            popup.setAttribute('aria-label', title);
+            const header = document.createElement('div');
+            header.className = 'style-choice-popup-header';
+            const heading = document.createElement('strong');
+            heading.textContent = title;
+            const close = document.createElement('button');
+            close.type = 'button'; close.textContent = '×'; close.setAttribute('aria-label', '선택창 닫기');
+            close.onclick = () => popup.close();
+            header.append(heading, close);
+            popup.append(header, options);
+            document.getElementById('style-modal').append(popup);
+            popup.addEventListener('close', () => {
+                dropdown.append(options); popup.remove(); updateStyleModalUI(); trigger.focus();
+            });
+            popup.addEventListener('keydown', e => { if (e.key === 'Escape') e.stopPropagation(); });
+            popup.addEventListener('click', e => {
+                if (options.contains(e.target) && e.target.closest('button')) popup.close();
+                if (e.target === popup) {
+                    const r = popup.getBoundingClientRect();
+                    if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) popup.close();
+                }
+            });
+            popup.showModal();
+            options.querySelector('[aria-pressed="true"]')?.focus();
+        };
+    });
+}
+
+function updateStylePreview() {
+    let preview = document.getElementById('style-live-preview');
+    if (!preview) {
+        preview = document.createElement('div'); preview.id = 'style-live-preview';
+        preview.setAttribute('aria-label', '스타일 미리보기');
+        document.querySelector('#style-modal .style-modal-scroll-body').prepend(preview);
+    }
+    preview.hidden = currentStyleType === 'tile';
+    if (preview.hidden) return;
+    if (currentStyleType === 'marker') {
+        const icon = createColoredMarkerIcon(tempStyleColor, tempMarkerStyle, tempMarkerSize);
+        const element = icon.createIcon();
+        element.style.position = 'relative'; element.style.margin = '0';
+        preview.replaceChildren(element);
+        return;
+    }
+    const polygon = currentStyleType === 'polygon';
+    const color = polygon ? (tempLineColorMode === 'same' ? tempFillColor : tempLineColor) : tempStyleColor;
+    const dash = getLineStyleDashArray(tempLineStyle, tempLineWeight);
+    const fill = tempFillPattern === 'none' ? 'none' : tempFillPattern === 'solid' ? tempFillColor : 'url(#style-live-pattern)';
+    const path = polygon ? 'M65 60 L85 20 L145 12 L180 48 L145 70 Z' : 'M30 60 L85 25 L140 52 L210 18';
+    const position = polygon ? tempStrokePosition : 'center';
+    const clip = position === 'inside' ? 'clip-path="url(#style-live-clip)"' : position === 'outside' ? 'mask="url(#style-live-mask)"' : '';
+    const weight = tempLineWeight * (position === 'center' ? 1 : 2);
+    preview.innerHTML = `<svg viewBox="0 0 240 82" aria-hidden="true"><defs>${buildFillPatternMarkup('style-live-pattern', tempFillPattern, tempFillColor, tempFillOpacity)}<clipPath id="style-live-clip"><path d="${path}" /></clipPath><mask id="style-live-mask"><rect width="240" height="82" fill="white"/><path d="${path}" fill="black"/></mask></defs><path d="${path}" fill="${polygon ? fill : 'none'}" fill-opacity="${tempFillPattern === 'solid' ? tempFillOpacity : 1}"/><path d="${path}" fill="none" stroke="${tempLineStyle === 'none' ? 'none' : color}" stroke-width="${weight}" ${dash ? `stroke-dasharray="${dash}"` : ''} stroke-linecap="round" stroke-linejoin="round" ${clip}/>${tempLineStyle === 'solid-dot' ? `<path d="${path}" fill="none" stroke="${color}" stroke-width="${weight * 2}" stroke-dasharray="0.01 12" stroke-linecap="round" ${clip}/>` : ''}</svg>`;
+}
+
 const STYLE_PALETTE_COLORS = [
     '#7F1D1D', '#B91C1C', '#FF0000', '#EF4444', '#F87171', '#FEE2E2',
     '#C2410C', '#F97316', '#FB923C', '#FFFF00', '#F59E0B', '#FEF3C7',
@@ -642,6 +708,8 @@ function syncPreviewDropdown(id, attribute, value) {
 }
 
 function updateStyleModalUI() {
+    setupStyleChoicePopups();
+    updateStylePreview();
     syncPreviewDropdown('style-line-dropdown', 'data-style', tempLineStyle);
     syncPreviewDropdown('style-fill-dropdown', 'data-pattern', tempFillPattern);
     ensureFillColorPalette();
@@ -836,6 +904,10 @@ export function toggleStylePalette(paletteId) {
     const palette = document.getElementById(paletteId);
     if (!palette) return;
     palette.classList.toggle('expanded');
+    if (currentStyleType === 'marker' && palette.classList.contains('expanded')) {
+        document.getElementById('style-marker-choices')?.classList.remove('expanded');
+        document.getElementById('style-marker-emoji-more-btn')?.classList.remove('expanded');
+    }
 }
 
 export function openStyleColorPicker(pickerId) {
@@ -874,6 +946,7 @@ export function updateLineWeightLabel(val) {
     tempLineWeight = normalizeLineWeight(val);
     const weightLabel = document.getElementById('style-line-weight-label');
     if (weightLabel) weightLabel.innerText = formatSliderValue(tempLineWeight);
+    updateStylePreview();
 }
 
 /**
@@ -897,6 +970,7 @@ export function updateFillOpacityLabel(val) {
     tempFillOpacity = normalizeOpacityValue(val, 0);
     const fillOpacityLabel = document.getElementById('style-fill-opacity-label');
     if (fillOpacityLabel) fillOpacityLabel.innerText = formatSliderValue(tempFillOpacity);
+    updateStylePreview();
 }
 
 /**
@@ -975,6 +1049,7 @@ export function toggleMarkerEmojiOptions() {
     const markerEmojiMoreBtn = document.getElementById('style-marker-emoji-more-btn');
     if (!markerChoices) return;
     markerChoices.classList.toggle('expanded');
+    if (markerChoices.classList.contains('expanded')) resetStyleColorPalettes();
     if (markerEmojiMoreBtn) markerEmojiMoreBtn.classList.toggle('expanded', markerChoices.classList.contains('expanded'));
 }
 
@@ -985,6 +1060,9 @@ export function toggleMarkerEmojiOptions() {
  *        DOM 텍스트·버튼 상태·레이어 스타일에 즉시 반영해 표시를 최신으로 유지한다.
  */
 export function updateMarkerSizeLabel(val) {
+    tempMarkerSize = parseInt(val, 10);
+    markStyleChanged('markerSize');
+    updateStylePreview();
     const sizeLabel = document.getElementById('style-marker-size-label');
     if (sizeLabel) sizeLabel.innerText = val;
 }

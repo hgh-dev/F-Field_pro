@@ -42,6 +42,7 @@ export function showUserMapActionModal(item, event = null, actions = {}) {
                 <svg viewBox="0 0 24 24"><path d="M9 3H3v6h2V6.41l4.29 4.3 1.42-1.42L6.41 5H9V3zm6 0v2h2.59l-4.3 4.29 1.42 1.42 4.29-4.3V9h2V3h-6zM5 17.59V15H3v6h6v-2H6.41l4.3-4.29-1.42-1.42L5 17.59zM19 17.59l-4.29-4.3-1.42 1.42 4.3 4.29H15v2h6v-6h-2v2.59z"/></svg>
                 레이어로 확대/축소
             </div>
+            ${item.type === 'shp' ? `<div id="user-map-action-label" class="more-menu-item">${SVG_ICONS.label} ${item.label?.enabled ? '라벨 끄기' : '라벨 표시'}</div>` : ''}
             ${item.groupId ? `
             <div id="user-map-action-remove-group" class="more-menu-item">
                 ${SVG_ICONS.file_group_remove}
@@ -127,6 +128,7 @@ export function showUserMapActionModal(item, event = null, actions = {}) {
             else actions.openCategoryModal?.(id);
         };
     }
+    overlay.querySelector('#user-map-action-label')?.addEventListener('click', () => { closeUserMapActionModal(); actions.label?.(); });
     overlay.querySelector('#user-map-action-delete').onclick = () => { closeUserMapActionModal(); actions.delete?.(id); };
 }
 

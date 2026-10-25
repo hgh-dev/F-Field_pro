@@ -267,7 +267,7 @@ const AUTH_ADMIN_MODALS_HTML = `    <div id="auth-modal-overlay" class="nav-moda
                 </div>
                 <div id="settings-api-key-row" class="settings-row settings-link-row settings-api-key-row">
                     <div>
-                        <div class="settings-label">API키 관리</div>
+                        <div class="settings-label">API 인증키 관리</div>
                         <div class="settings-help">VWorld API 키와 만료일을 앱 안에서 관리합니다.</div>
                     </div>
                     <span class="settings-chevron"></span>

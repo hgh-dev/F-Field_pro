@@ -7,6 +7,8 @@
    - 큰 SHP 파일 표시 성능이나 일부 도형 표시 누락 문제가 생기면 확인합니다.
    ========================================================================== */
 import { L } from '../vendor-globals.js';
+import { AppState } from '../state.js';
+import { registerUserMapLabels } from '../record-labels.js';
 import { map } from '../map.js';
 import { createColoredMarkerIcon, normalizeFillPattern } from '../utils.js';
 import { DEFAULT_VECTOR_STYLE } from './constants.js';
@@ -207,7 +209,7 @@ export function syncShpViewportLayer(layer, item) {
     if (!layer?.__fFieldShp || !layer.__allGeojson) return;
 
     const viewportBbox = getBufferedMapBbox();
-    const renderKey = `${map.getZoom()}|${viewportBbox.map(value => value.toFixed(5)).join('|')}|${item.simplifyLevel || 'off'}|${(item.categoryVisibleValues || []).join('|')}|${JSON.stringify(item.style || {})}|${JSON.stringify(item.categoryStyles || {})}`;
+    const renderKey = `${map.getZoom()}|${viewportBbox.map(value => value.toFixed(5)).join('|')}|${item.simplifyLevel || 'off'}|${(item.categoryVisibleValues || []).join('|')}|${JSON.stringify(item.style || {})}|${JSON.stringify(item.categoryStyles || {})}|${JSON.stringify(item.label)}|${AppState.labelMinZoom}|${AppState.recordMinZoom}`;
     if (layer.__lastRenderKey === renderKey) return;
 
     const visibleGeojson = getShpRenderGeojson(item, layer.__allGeojson);
@@ -222,6 +224,7 @@ export function syncShpViewportLayer(layer, item) {
         layer.removeLayer(childLayer);
     });
     layer.__lastRenderKey = renderKey;
+    if (map.hasLayer(layer)) registerUserMapLabels(item.id, {layer, item, edit: () => window.editUserMapLabelSettings?.(item.id)});
 }
 
 export function createShpViewportLayer(item, geojson, paneName, getItemIndex) {
@@ -237,6 +240,13 @@ export function createShpViewportLayer(item, geojson, paneName, getItemIndex) {
     layer.__paneName = paneName;
     layer.__allGeojson = geojson;
     layer.__fullBounds = bboxToLeafletBounds(geojson.__bbox || null);
+    layer.on('add', () => registerUserMapLabels(item.id, {layer, item, edit: () => window.editUserMapLabelSettings?.(item.id)}));
+    layer.on('remove', () => registerUserMapLabels(item.id, null));
+    const refreshLabels = () => syncShpViewportLayer(layer, item);
+    for (const eventName of ['label-display-range-changed', 'record-display-range-changed']) {
+        layer.on('add', () => document.addEventListener(eventName, refreshLabels));
+        layer.on('remove', () => document.removeEventListener(eventName, refreshLabels));
+    }
     layer.bringToFront = function bringToFrontShpLayer() {
         this.eachLayer(childLayer => {
             if (typeof childLayer.bringToFront === 'function') childLayer.bringToFront();

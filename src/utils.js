@@ -102,7 +102,9 @@ export const MARKER_STYLE_OPTIONS = [
     { id: 'square', label: '사각형' },
     { id: 'pentagon', label: '오각형' },
     { id: 'diamond', label: '다이아몬드' },
-    { id: 'star', label: '별' }
+    { id: 'star', label: '별' },
+    { id: 'pin', label: '압정' },
+    { id: 'flag', label: '깃발' }
 ];
 
 const MARKER_STYLE_IDS = new Set(MARKER_STYLE_OPTIONS.map(option => option.id));
@@ -242,6 +244,13 @@ export function createMarkerShapeSvg(color, markerStyle = '', iconSize = 36) {
             <path d="M12 6.9 L13.45 10.05 L17 10.5 L14.35 12.9 L15.05 16.45 L12 14.6 L8.95 16.45 L9.65 12.9 L7 10.5 L10.55 10.05 Z" fill="${color}" stroke="${stroke}" stroke-width="${strokeWidth}" stroke-linejoin="round"/>
         </svg>`;
     }
+    if (style === 'pin' || style === 'flag') {
+        const path = style === 'pin'
+            ? 'M9 4 H15 V6 L14 7 V11 L17 14 V15 H13 V21 L12 22 L11 21 V15 H7 V14 L10 11 V7 L9 6 Z'
+            : 'M6 3 H8 V4 L19 5 L16 9 L19 13 L8 12 V21 L7 23 L6 21 Z';
+        const rotation = style === 'pin' ? ' transform="rotate(45 12 12)"' : '';
+        return `<svg viewBox="0 0 24 24" width="${iconSize}" height="${iconSize}" style="filter:drop-shadow(0 2px 3px rgba(0,0,0,0.35));"><path d="${path}"${rotation} fill="${color}" stroke="${stroke}" stroke-width="${strokeWidth}" stroke-linejoin="round"/></svg>`;
+    }
     if (style) {
         const emojiSize = Math.round(iconSize * 0.7);
         return `<span style="width:${iconSize}px;height:${iconSize}px;display:flex;align-items:center;justify-content:center;font-size:${emojiSize}px;line-height:1;filter:drop-shadow(0 2px 3px rgba(0,0,0,0.3));">${escapeHtml(style)}</span>`;
@@ -268,12 +277,16 @@ export function createColoredMarkerIcon(color, markerStyle = '', size = 3) {
     const style = normalizeMarkerStyle(markerStyle);
 
     if (style) {
+        const anchor = style === 'pin'
+            ? (12 - 10 / Math.sqrt(2)) * s.iconSize / 24
+            : style === 'flag' ? 7 * s.iconSize / 24 : s.anchor;
+        const anchorY = style === 'pin' ? (12 + 10 / Math.sqrt(2)) * s.iconSize / 24 : style === 'flag' ? 23 * s.iconSize / 24 : s.anchor;
         return L.divIcon({
             className: 'custom-shape-marker',
             html: createMarkerShapeSvg(color, style, s.iconSize),
             iconSize: [s.iconSize, s.iconSize],
-            iconAnchor: [s.anchor, s.anchor],
-            popupAnchor: [0, -s.anchor]
+            iconAnchor: [anchor, anchorY],
+            popupAnchor: [0, -anchorY]
         });
     }
 

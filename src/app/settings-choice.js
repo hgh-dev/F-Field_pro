@@ -7,6 +7,7 @@
    - 설정 메뉴 안의 선택지나 설정 버튼 동작을 바꿀 때 확인합니다.
    ========================================================================== */
 import { AppState } from '../state.js';
+import { formatCoordinate } from '../utils.js';
 import { getAppearanceMode, setAppearanceMode } from './appearance.js';
 
 const APPEARANCE_OPTIONS = [
@@ -20,6 +21,16 @@ const COORD_MODE_OPTIONS = [
     { value: 1, label: '소수점' },
     { value: 2, label: 'TM 좌표(EPSG:5186)' }
 ];
+
+const COORD_EXAMPLE_POSITION = { lat: 37.5665, lng: 126.9780 };
+
+function getCoordinateExample(mode) {
+    return formatCoordinate(
+        COORD_EXAMPLE_POSITION.lat,
+        COORD_EXAMPLE_POSITION.lng,
+        mode
+    );
+}
 
 const TRACK_INTERVAL_OPTIONS = [
     { value: 2, label: '2m' },
@@ -65,7 +76,7 @@ export function syncSettingsChoiceValues() {
     const labelRangeValue = document.getElementById('settings-label-range-value');
     if (labelRangeValue) {
         labelRangeValue.textContent = AppState.labelMinZoom === 'same'
-            ? '기록과 동일 (기본값)'
+            ? '기록과 동일'
             : getSettingsOptionLabel(DISPLAY_ZOOM_OPTIONS, AppState.labelMinZoom);
     }
 
@@ -124,6 +135,7 @@ function renderSettingsChoiceModal(type) {
         input.type = 'radio';
         input.name = `settings-choice-${configuration.name}`;
         input.value = String(option.value);
+        input.setAttribute('aria-label', option.label);
         input.checked = String(currentValue) === String(option.value);
         input.addEventListener('change', () => {
             if (typeof configuration.setter === 'function') configuration.setter(option.value);
@@ -132,7 +144,19 @@ function renderSettingsChoiceModal(type) {
         });
 
         const text = document.createElement('span');
-        text.textContent = option.label;
+        text.className = 'settings-choice-option-copy';
+
+        const optionLabel = document.createElement('span');
+        optionLabel.className = 'settings-choice-option-label';
+        optionLabel.textContent = option.label;
+        text.append(optionLabel);
+
+        if (type === 'coord') {
+            const example = document.createElement('span');
+            example.className = 'settings-choice-option-example';
+            example.textContent = `예시: ${getCoordinateExample(option.value)}`;
+            text.append(example);
+        }
 
         label.append(input, text);
         list.append(label);

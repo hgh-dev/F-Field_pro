@@ -27,6 +27,7 @@ import { renderUserMapListView } from './user-maps/render-list.js';
 import { createLineLegendSvg, createPolygonLegendSvg } from './user-maps/legend-svg.js';
 import { analyzeGeojsonGeometryType, getGeojsonPropertySummary, parseLocalShpFile } from './user-maps/shp-parser.js';
 import { showUserMapActionModal } from './user-maps/action-modal.js';
+import { openUserMapLabelSettings } from './user-maps/labels.js';
 import { applyUserMapLayerZIndex, ensureUserMapPane } from './user-maps/layer-pane.js';
 import { createUserMapLayerRuntime } from './user-maps/layer-runtime.js';
 import {
@@ -657,7 +658,7 @@ function closeUserMapCategoryModal() {
     setTimeout(() => overlay.remove(), 160);
 }
 
-async function openUserMapCategoryModal(id) {
+async function openUserMapCategoryModal(id, onSelect = null) {
     const item = userMaps.find(mapItem => mapItem.id === id);
     if (!item || item.type !== 'shp') return;
 
@@ -678,7 +679,7 @@ async function openUserMapCategoryModal(id) {
     const overlay = document.createElement('div');
     overlay.id = 'user-map-category-modal-overlay';
     overlay.className = 'nav-modal-overlay visible';
-    overlay.style.zIndex = '10035';
+    overlay.style.zIndex = onSelect ? '13010' : '10035';
     overlay.style.display = 'flex';
     overlay.style.alignItems = 'center';
     overlay.style.justifyContent = 'center';
@@ -687,12 +688,12 @@ async function openUserMapCategoryModal(id) {
         <div onclick="event.stopPropagation()" style="width:min(460px, calc(100vw - 32px)); max-height:calc(100vh - 56px); overflow:auto; background:#fff; border-radius:12px; padding:18px; box-sizing:border-box;">
             <div style="display:flex; align-items:center; justify-content:space-between; gap:12px; margin-bottom:12px;">
                 <div>
-                    <div style="font-size:17px; font-weight:800; color:#111827;">속성 분류</div>
+                    <div style="font-size:17px; font-weight:800; color:#111827;">${onSelect ? '라벨 속성 선택' : '속성 분류'}</div>
                     <div style="font-size:12px; color:#6b7280; margin-top:3px; max-width:330px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">${escapeHtml(item.name)}</div>
                 </div>
                 <button type="button" id="user-map-category-close" style="width:34px; height:34px; border:0; background:#f3f4f6; border-radius:50%; color:#6b7280; font-size:20px; line-height:1;">&times;</button>
             </div>
-            <div style="font-size:12px; color:#6b7280; line-height:1.45; margin-bottom:12px;">분류 기준으로 사용할 속성을 선택하세요. 선택 후 사용자 지도 목록에서 값별 스타일을 설정할 수 있습니다.</div>
+            <div style="font-size:12px; color:#6b7280; line-height:1.45; margin-bottom:12px;">${onSelect ? '각 속성의 값을 확인하고 라벨로 표시할 속성을 선택하세요.' : '분류 기준으로 사용할 속성을 선택하세요. 선택 후 사용자 지도 목록에서 값별 스타일을 설정할 수 있습니다.'}</div>
             <div id="user-map-category-field-list">
                 ${summary.map(({ field, values }) => {
         const preview = values.slice(0, 8).map(({ value, count }) => `${escapeHtml(getCategoryValueLabel(value))} (${count})`).join(', ');
@@ -717,6 +718,7 @@ async function openUserMapCategoryModal(id) {
     overlay.querySelectorAll('.user-map-category-field-btn').forEach(button => {
         button.onclick = async () => {
             const fieldName = button.dataset.field;
+            if (onSelect) { onSelect(fieldName); closeUserMapCategoryModal(); return; }
             const fieldSummary = summary.find(entry => entry.field === fieldName);
             const valueCount = fieldSummary?.values?.length || 0;
             if (!await showAppConfirm(`${fieldName} 속성의 ${valueCount}개 값으로 지도를 분류하시겠습니까?`, { title: '속성 분류' })) return;
@@ -877,7 +879,33 @@ export function selectUserMap(id, event = null) {
         removeFromGroup: removeUserMapFromGroup,
         clearCategorization: clearUserMapCategorization,
         openCategoryModal: openUserMapCategoryModal,
+        label: () => {
+            if (item.label?.enabled) {
+                item.label.enabled = false;
+                saveUserMapsToStorage();
+                renderUserMapList();
+                void refreshActiveUserMapLayer(id);
+            } else void editUserMapLabelSettings(id);
+        },
         delete: deleteUserMap
+    });
+}
+
+async function editUserMapLabelSettings(id) {
+    const item = userMaps.find(entry => entry.id === id);
+    if (!item || item.type !== 'shp') return;
+    const geojson = await getUserMapDataStore().getItem(item.geojsonKey);
+    if (!geojson || !userMaps.includes(item)) return;
+    openUserMapLabelSettings(item, {
+            feature: geojson.features?.[0],
+            selectField: callback => openUserMapCategoryModal(id, callback),
+            save: async config => {
+                if (!userMaps.includes(item)) return;
+                item.label = config;
+                saveUserMapsToStorage();
+                await refreshActiveUserMapLayer(id);
+                renderUserMapList();
+            }
     });
 }
 
@@ -1101,6 +1129,7 @@ async function ensureStoredShpGeometryTypes() {
 }
 
 export function initUserMaps() {
+    window.editUserMapLabelSettings = editUserMapLabelSettings;
     loadUserMapsFromStorage();
     initUserMapZoomVisibilitySync();
     renderUserMapList();

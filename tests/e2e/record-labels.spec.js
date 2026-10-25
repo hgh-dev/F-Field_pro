@@ -1,4 +1,9 @@
 import {test,expect} from '@playwright/test';
+async function chooseLabelOption(page, name, label) {
+ const modal=page.locator('#record-label-modal');
+ await modal.locator(`select[name="${name}"] + .label-dropdown .label-dropdown-trigger`).click();
+ await modal.locator('.label-choice-popup[open]').getByRole('button',{name:label,exact:true}).click();
+}
 test('기록 라벨 개별 설정, 일괄 적용, 복원',async({page})=>{
  const errors=[];page.on('pageerror',e=>errors.push(e.message));
  await page.goto('/');
@@ -14,9 +19,9 @@ test('기록 라벨 개별 설정, 일괄 적용, 복원',async({page})=>{
  await page.locator('#record-menu-label').click();
  await expect(page.locator('#record-label-modal')).toBeVisible();
  await expect(page.locator('#record-label-title')).toHaveText('라벨 설정');
- await page.locator('#record-label-modal select[name=mode]').selectOption('text');
+ await chooseLabelOption(page,'mode','직접 입력');
  await page.locator('#record-label-modal textarea').fill('현장 라벨');
- await page.locator('#record-label-modal select[name=fontSize]').selectOption('20');
+ await chooseLabelOption(page,'fontSize','20px');
  await page.locator('#record-label-modal input[name=color]').fill('#c026d3');
  await page.locator('#record-label-modal input[name=italic]').check();
  await page.locator('#record-label-modal button[type=submit]').click();
@@ -27,14 +32,16 @@ test('기록 라벨 개별 설정, 일괄 적용, 복원',async({page})=>{
  await expect(page.locator('#record-label-modal textarea')).toHaveValue('현장 라벨');
  await expect(page.locator('#record-label-modal select[name=fontSize]')).toHaveValue('20');
  await expect(page.locator('#record-label-modal input[name=color]')).toHaveValue('#c026d3');
- await expect(page.locator('#record-label-modal input[name=bold]')).toBeChecked();
+ await expect(page.locator('#record-label-modal input[name=bold]')).not.toBeChecked();
  await expect(page.locator('#record-label-modal input[name=italic]')).toBeChecked();
  await page.locator('#record-label-modal .label-default').click();
  await expect(page.locator('#record-label-modal select[name=mode]')).toHaveValue('field');
  await expect(page.locator('#record-label-modal select[name=field]')).toHaveValue('name');
  await expect(page.locator('#record-label-modal select[name=fontSize]')).toHaveValue('13');
- await expect(page.locator('#record-label-modal input[name=color]')).toHaveValue('#111111');
- await expect(page.locator('#record-label-modal input[name=bold]')).toBeChecked();
+ await expect(page.locator('#record-label-modal input[name=color]')).toHaveValue('#ffffff');
+ await expect(page.locator('#record-label-modal select[name=strokeWidth]')).toHaveValue('3');
+ await expect(page.locator('#record-label-modal input[name=strokeColor]')).toHaveValue('#000000');
+ await expect(page.locator('#record-label-modal input[name=bold]')).not.toBeChecked();
  await expect(page.locator('#record-label-modal input[name=italic]')).not.toBeChecked();
  await page.locator('#record-label-modal .label-cancel').click();
  await page.locator('.survey-item .btn-more').first().click();
@@ -47,7 +54,7 @@ test('기록 라벨 개별 설정, 일괄 적용, 복원',async({page})=>{
  await expect(page.locator('[data-record-bulk-action][onclick*="openRecordLabelSettings"] svg text')).toHaveText('abc');
  await page.evaluate(()=>window.openRecordLabelSettings('selected'));
  await expect(page.locator('.label-count')).toHaveText('3개 기록에 적용');
- await page.locator('#record-label-modal select[name=mode]').selectOption('text');
+ await chooseLabelOption(page,'mode','직접 입력');
  await page.locator('#record-label-modal textarea').fill('<b>공통 라벨</b>');
  await page.locator('#record-label-modal button[type=submit]').click();
  await page.locator('#record-selection-toggle').click();

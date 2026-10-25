@@ -78,6 +78,20 @@ export function configureDrawRuntime(dependencies) {
 // 원리: 내부 _onTouch 핸들러를 noop으로 바꿔 터치 드로잉 오작동을 우회합니다.
 L.Draw.Polyline.prototype._onTouch = function (e) { return; };
 
+const originalDrawCancelByEscape = L.Draw.Feature.prototype._cancelDrawing;
+let isEscapeCancelDialogOpen = false;
+L.Draw.Feature.prototype._cancelDrawing = function (event) {
+    if (event?.keyCode !== 27 || AppState.currentDrawer !== this) {
+        return originalDrawCancelByEscape.call(this, event);
+    }
+    L.DomEvent.stop(event);
+    if (isEscapeCancelDialogOpen) return;
+    isEscapeCancelDialogOpen = true;
+    void cancelDrawing().finally(() => {
+        isEscapeCancelDialogOpen = false;
+    });
+};
+
 // Leaflet.draw 1.0.x가 더 이상 권장되지 않는 L.Polyline._flat을 참조해 경고를 내는 문제를
 // 현재 Leaflet API로 연결합니다.
 if (L.LineUtil?.isFlat && L.Polyline && L.Polyline._flat !== L.LineUtil.isFlat) {
@@ -239,9 +253,136 @@ function shouldSkipDuplicateSnapMove(drawHandler, e) {
     return false;
 }
 
+function formatLiveMeasurement(value) {
+    const safeValue = Number.isFinite(value) ? Math.max(0, value) : 0;
+    return safeValue.toLocaleString('ko-KR', {
+        minimumFractionDigits: 0,
+        maximumFractionDigits: safeValue < 100 ? 1 : 0
+    });
+}
+
+function getDrawMarkerLatLngs(drawHandler) {
+    return Array.isArray(drawHandler?._markers)
+        ? drawHandler._markers.map(marker => marker.getLatLng())
+        : [];
+}
+
+function getLiveLineDistance(drawHandler) {
+    const latlngs = getDrawMarkerLatLngs(drawHandler);
+    let distance = 0;
+    for (let index = 1; index < latlngs.length; index += 1) {
+        distance += drawHandler._map.distance(latlngs[index - 1], latlngs[index]);
+    }
+    if (latlngs.length && drawHandler._currentLatLng) {
+        distance += drawHandler._map.distance(latlngs[latlngs.length - 1], drawHandler._currentLatLng);
+    }
+    return distance;
+}
+
+function getFixedLineDistance(drawHandler) {
+    const latlngs = getDrawMarkerLatLngs(drawHandler);
+    let distance = 0;
+    for (let index = 1; index < latlngs.length; index += 1) {
+        distance += drawHandler._map.distance(latlngs[index - 1], latlngs[index]);
+    }
+    return distance;
+}
+
+function getLivePolygonArea(drawHandler) {
+    const latlngs = getDrawMarkerLatLngs(drawHandler);
+    if (drawHandler._currentLatLng) latlngs.push(drawHandler._currentLatLng);
+    return latlngs.length >= 3 ? L.GeometryUtil.geodesicArea(latlngs) : 0;
+}
+
+function clearPolygonPreview(drawHandler) {
+    for (const key of ['_livePolygonFill', '_livePolygonClosingLine']) {
+        const layer = drawHandler?.[key];
+        if (layer && drawHandler._map?.hasLayer(layer)) drawHandler._map.removeLayer(layer);
+        if (drawHandler) drawHandler[key] = null;
+    }
+}
+
+function updatePolygonPreview(drawHandler, cursorLatLng) {
+    const vertices = getDrawMarkerLatLngs(drawHandler);
+    drawHandler._clearGuides();
+    if (vertices.length < 2) {
+        clearPolygonPreview(drawHandler);
+        return;
+    }
+
+    const color = drawHandler.options.shapeOptions.color;
+    const polygonLatLngs = [...vertices, cursorLatLng];
+    if (!drawHandler._livePolygonFill) {
+        drawHandler._livePolygonFill = L.polygon(polygonLatLngs, {
+            stroke: false,
+            fill: true,
+            fillColor: color,
+            fillOpacity: 0.12,
+            interactive: false
+        }).addTo(drawHandler._map);
+        drawHandler._livePolygonClosingLine = L.polyline([], {
+            color,
+            weight: 2,
+            opacity: 0.95,
+            dashArray: '3 7',
+            lineCap: 'round',
+            interactive: false
+        }).addTo(drawHandler._map);
+    } else {
+        drawHandler._livePolygonFill.setLatLngs(polygonLatLngs);
+    }
+    drawHandler._livePolygonClosingLine.setLatLngs([
+        vertices[vertices.length - 1],
+        cursorLatLng,
+        vertices[0]
+    ]);
+}
+
+const originalPolylineTooltipText = L.Draw.Polyline.prototype._getTooltipText;
+L.Draw.Polyline.prototype._getTooltipText = function () {
+    if (!this._markers?.length) return originalPolylineTooltipText.call(this);
+    return {
+        subtext: `<span class="live-draw-measurement">총거리 ${formatLiveMeasurement(getLiveLineDistance(this))} m</span>`,
+        text: this._markers.length < 2
+            ? '다음 점을 추가하세요.'
+            : '마지막 점을 다시 누르거나 기록완료를 눌러 저장하세요.'
+    };
+};
+
+const originalPolygonTooltipText = L.Draw.Polygon.prototype._getTooltipText;
+L.Draw.Polygon.prototype._getTooltipText = function () {
+    if (!this._markers?.length) return originalPolygonTooltipText.call(this);
+    return {
+        subtext: `<span class="live-draw-measurement">면적 ${formatLiveMeasurement(getLivePolygonArea(this))} ㎡</span>`,
+        text: this._markers.length < 3
+            ? '다음 점을 추가하세요.'
+            : '첫 점을 누르거나 기록완료를 눌러 저장하세요.'
+    };
+};
+
+const originalPolylineRemoveHooks = L.Draw.Polyline.prototype.removeHooks;
+L.Draw.Polyline.prototype.removeHooks = function () {
+    clearPolygonPreview(this);
+    return originalPolylineRemoveHooks.call(this);
+};
+
 const originalPolylineAddVertex = L.Draw.Polyline.prototype.addVertex;
 L.Draw.Polyline.prototype.addVertex = function (latlng) {
-    return originalPolylineAddVertex.call(this, getSnappedLatLng(latlng));
+    const snappedLatLng = getSnappedLatLng(latlng);
+    const previousMarker = this._markers?.[this._markers.length - 1];
+    const previousCount = this._markers?.length || 0;
+    const result = originalPolylineAddVertex.call(this, snappedLatLng);
+    if (!(this instanceof L.Draw.Polygon) && previousMarker && this._markers?.length > previousCount) {
+        const cumulativeDistance = getFixedLineDistance(this);
+        this._markers[this._markers.length - 1].bindTooltip(`${Math.round(cumulativeDistance).toLocaleString('ko-KR')}m`, {
+            permanent: true,
+            direction: 'top',
+            offset: [0, -6],
+            className: 'draw-segment-distance',
+            opacity: 1
+        });
+    }
+    return result;
 };
 
 const originalPolylineMouseMove = L.Draw.Polyline.prototype._onMouseMove;
@@ -257,7 +398,8 @@ L.Draw.Polyline.prototype._onMouseMove = function (e) {
     const newPos = this._map.latLngToLayerPoint(snappedLatLng);
     this._currentLatLng = snappedLatLng;
     this._updateTooltip(snappedLatLng);
-    this._updateGuide(newPos);
+    if (this instanceof L.Draw.Polygon) updatePolygonPreview(this, snappedLatLng);
+    else this._updateGuide(newPos);
     this._mouseMarker.setLatLng(snappedLatLng);
 
     if (e && e.originalEvent) L.DomEvent.preventDefault(e.originalEvent);

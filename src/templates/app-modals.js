@@ -83,6 +83,9 @@ const APP_MODALS_HTML = `    <div id="import-warning-modal-overlay" class="nav-m
                         <input type="radio" name="project-sort-by" value="date"> 생성 시간
                     </label>
                     <label class="sort-modal-option">
+                        <input type="radio" name="project-sort-by" value="updatedAt"> 마지막 수정일
+                    </label>
+                    <label class="sort-modal-option">
                         <input type="radio" name="project-sort-by" value="name"> 프로젝트명
                     </label>
                 </div>

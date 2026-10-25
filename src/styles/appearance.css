@@ -47,6 +47,7 @@ html[data-theme="dark"] #map-active-project-badge { color: var(--ui-ink); }
 html[data-theme="dark"] :is(.action-toolbar, .track-toolbar, .action-toolbar-main, .action-toolbar-sub) { background: var(--ui-surface); color: var(--ui-ink); border-color: var(--ui-border); }
 html[data-theme="dark"] .action-btn { background: var(--ui-surface); color: var(--ui-ink); border-color: var(--ui-border); }
 html[data-theme="dark"] .settings-choice-option input { accent-color: var(--color-primary); }
+html[data-theme="dark"] .settings-choice-option-example { color: var(--ui-secondary); }
 
 /* Older modal templates contain inline neutral colors. Override only UI chrome,
    excluding color swatches and drawing previews so chosen colors remain exact. */
@@ -114,7 +115,7 @@ html[data-theme="dark"] #record-label-modal :is(.label-close, .label-cancel, .la
 html[data-theme="dark"] #record-label-modal .label-disable { background: #482538 !important; color: #ffb2c5 !important; }
 html[data-theme="dark"] #record-label-modal .record-label-toggle:has(input:checked) { background: var(--ui-selected); border-color: var(--color-primary); }
 /* Match the map label's outline while preserving the user's preview color. */
-html[data-theme="dark"] #record-label-modal .label-preview { background: var(--ui-background); border-color: var(--ui-border); text-shadow: 0 0 3px white, 1px 1px 2px white, -1px -1px 2px white; }
+html[data-theme="dark"] #record-label-modal .label-preview { background: var(--ui-background); border-color: var(--ui-border); text-shadow: none; }
 
 html[data-theme="dark"] #record-label-modal [style*="color:#6b7280"] { color: var(--ui-secondary) !important; }
 html[data-theme="dark"] .settings-choice span { background: var(--ui-background); color: var(--ui-secondary); border-color: var(--ui-border); }
